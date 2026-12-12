@@ -1,0 +1,12 @@
+// Quasar MC: standalone NeoForge build (run from the repo root as `./gradlew -p neoforge build`),
+// so the Fabric root project and its symlink setup aren't needed.
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+    }
+}
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+rootProject.name = 'NoChatReports-NeoForge'

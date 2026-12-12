@@ -20,7 +20,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.Utf8String;
 import net.minecraft.network.codec.ByteBufCodecs;
 
-@Mixin(targets = "net.minecraft.network.codec.ByteBufCodecs$37")
+// 26.4: the JSON codec is anonymous class $39 (was $37 in 26.3)
+@Mixin(targets = "net.minecraft.network.codec.ByteBufCodecs$39")
 public class MixinJsonByteBufCodec {
 	@Shadow @Final
 	private static Gson GSON;

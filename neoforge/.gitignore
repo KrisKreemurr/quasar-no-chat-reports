@@ -39,4 +39,6 @@ runs
 deps
 src/main/java/com/aizistral/nochatreports/common
 src/main/resources/assets
-src/main/resources/mixins/common
+src/main/resources/mixins/commonbuild/
+run/
+.gradle/

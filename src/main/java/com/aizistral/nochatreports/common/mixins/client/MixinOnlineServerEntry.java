@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -37,7 +37,9 @@ public abstract class MixinOnlineServerEntry extends ServerSelectionList.Entry {
 	private ServerData serverData;
 
 	@Inject(method = "extractContent", at = @At("RETURN"))
-	private void onRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a, CallbackInfo info) {
+	private void onRender(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo info) {
+		// 26.4: mouse position comes from the graphics extractor
+		int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
 		if (!NCRConfig.getClient().verifiedIconEnabled())
 			return;
 
@@ -45,7 +47,7 @@ public abstract class MixinOnlineServerEntry extends ServerSelectionList.Entry {
 			int xOffset = NCRConfig.getClient().getVerifiedIconOffsetX(),
 					yOffset = NCRConfig.getClient().getVerifiedIconOffsetY();
 
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, VERIFIED_ICON, this.getContentRight() - 35 + xOffset, this.getContentY() - 1 + yOffset, 14, 14);
+			graphics.blitSprite(GuiPipeline.TEXTURED, VERIFIED_ICON, this.getContentRight() - 35 + xOffset, this.getContentY() - 1 + yOffset, 14, 14);
 
 			int t = mouseX - this.getContentX();
 			int u = mouseY - this.getContentY();

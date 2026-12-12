@@ -32,7 +32,7 @@ public abstract class MixinClientPacketListener {
 			if (packet instanceof ServerboundChatPacket || packet instanceof ServerboundChatCommandSignedPacket) {
 				ServerSafetyState.updateCurrent(ServerSafetyLevel.UNINTRUSIVE); // asume unintrusive until further notice
 			} else if (packet instanceof ServerboundChatCommandPacket command) {
-				if (!SignableCommand.of(accessor.getCommands().parse(command.command(), accessor.getClientSuggestionProvider())).arguments().isEmpty()) {
+				if (!((ClientPacketListener) self).commandSuggestions().parse(command.command(), accessor.getClientSuggestionProvider()).signables().arguments().isEmpty()) {
 					ServerSafetyState.updateCurrent(ServerSafetyLevel.UNINTRUSIVE);
 				}
 			}

@@ -1,214 +1,59 @@
+// Quasar MC: NeoForge 26.4 build with ModDevGradle. Shares the common code and assets from the repo root
+// (the upstream root build symlinks them in; here they're added as extra source dirs).
 plugins {
-	id 'java-library'
-    id 'eclipse'
-    id 'idea'
-    id 'maven-publish'
-    id "com.modrinth.minotaur" version "2.+"
-    id 'net.darkhax.curseforgegradle' version '1.+'
-    id 'net.neoforged.gradle.userdev' version '7.1.39'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
-println("Specifying project version/group/archivesBaseName...")
-version = "${mod_version}"
-group = "${maven_group}"
+def props = new Properties()
+file('../gradle.properties').withInputStream { props.load(it) }
+props.each { k, v -> if (!project.hasProperty(k)) project.ext.set(k, v) }
 
-base {
-    archivesName = "${archives_base_name}"
-}
+version = mod_version
+group = maven_group
+base { archivesName = 'NoChatReports-NEOFORGE' }
 
-println("Specifying Java compatibility...")
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-println("Java Installation Data:")
-println(" - Java Version: " + System.getProperty('java.version'))
-println(" - JVM Version: " + System.getProperty('java.vm.version'))
-println(" - Vendor: " + System.getProperty('java.vendor'))
-println(" - OS Archetype: " + System.getProperty('os.arch'))
-
-compileJava.options.encoding = "UTF-8"
-
-println("Specifying Access Transformer configuration...")
-
-minecraft.accessTransformers.file project.file('src/main/resources/META-INF/accesstransformer.cfg')
-
-runs {
-    client {
-        systemProperty 'org.gradle.jvmargs', '-Xms4G -Xmx4G'
-        systemProperty 'fml.earlyprogresswindow', 'false'
-        systemProperty 'mixin.env.disableRefMap', 'true'
-        workingDirectory project.file('run')
-
-        systemProperty 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
-        systemProperty 'forge.logging.console.level', 'debug'
-
-        modSource project.sourceSets.main
-    }
-
-    server {
-        systemProperty 'mixin.env.disableRefMap', 'true'
-        workingDirectory project.file('run')
-
-        systemProperty 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
-        systemProperty 'forge.logging.console.level', 'debug'
-
-        modSource project.sourceSets.main
-    }
+// copy just the shared parts of the root project in (upstream symlinks these; the root's own loader/ and fabric/
+// packages and Fabric metadata must stay out)
+def sharedJava = layout.buildDirectory.dir('shared/java')
+def sharedRes = layout.buildDirectory.dir('shared/resources')
+tasks.register('syncShared', Sync) {
+    into layout.buildDirectory.dir('shared')
+    from('../src/main/java') { include 'com/aizistral/nochatreports/common/**'; into 'java' }
+    from('../src/main/resources') { include 'assets/**', 'mixins/common/**'; into 'resources' }
 }
-
-sourceSets.main.resources {
-    // NO-OP
+sourceSets.main {
+    java.srcDir(sharedJava)
+    resources.srcDir(sharedRes)
 }
+tasks.named('compileJava') { dependsOn 'syncShared' }
+tasks.named('processResources') { dependsOn 'syncShared' }
 
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
+neoForge {
+    version = neoforge_version
+    accessTransformers = files('src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+            gameDirectory = file('run')
+        }
+    }
+    mods {
+        nochatreports { sourceSet(sourceSets.main) }
+    }
 }
 
 repositories {
-	println("Specifying repositories...")	
-	maven {  url file("deps")                             } // local
-	maven {  url "https://maven.shedaniel.me/"            } // cloth config
+    maven { url = file('../forge/deps') }           // fabric-annotations (local)
+    maven { url = 'https://maven.shedaniel.me/' }    // cloth config (optional at runtime)
 }
 
 dependencies {
-	println("Processing dependencies...")	
-
-	// Minecraft & Forge
-    implementation "net.neoforged:neoforge:${neoforge_version}"
-	implementation "generic:fabric-annotations:v1.0.0"
-    implementation "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
+    implementation 'generic:fabric-annotations:v1.0.0'
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
 }
 
-
-jar {
-	println("Processing manifest...")	
-
-    manifest {
-        attributes([
-            "Specification-Title": "${mod_name}",
-            "Specification-Vendor": "${mod_author}",
-            "Specification-Version": "${manifest_version}",
-            "Implementation-Title": "${mod_name}",
-            "Implementation-Version": "${manifest_version}",
-            "Implementation-Vendor" :"${mod_author}",
-            "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
-        ])
-    }
-}
-
-processResources {
-	println("Processing resources...")
-	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-	exclude 'META-INF/neoforge.mods.toml'
-
-    from("${project.projectDir}/docs/META-INF") {
-		println("Inflating neoforge.mods.toml...")	
-	
-		// Replace properties in mods.toml with ones derived from settings.gradle
-        include 'neoforge.mods.toml'
-        expand 'mod_license': mod_license, 
-		'mod_version': manifest_version, 
-		'mod_id' : mod_id, 
-		'mod_name': mod_name, 
-		'mod_url': mod_url, 
-		'mod_author': mod_author, 
-		'mod_icon': mod_icon, 
-		'mod_description': mod_description,
-		'issue_tracker_url': issue_tracker_url,
-		'dep_neoforge': dep_neoforge,
-		'dep_minecraft': dep_minecraft,
-		'contributor_0': contributor_0,
-		'contributor_1': contributor_1,
-		'contributor_2': contributor_2
-		into 'META-INF'
-    }
-
-    from("${rootProject.projectDir}/docs") {
-        include 'CHANGELOG.md'
-    }
-	
-	from("${rootProject.projectDir}") {
-        include 'LICENSE'
-	}
-}
-
-task curseforge(type: net.darkhax.curseforgegradle.TaskPublishCurseForge) {
-	println("[NeoForge] Pushing CurseForgeGradle specifications for project ID: ${curse_id}")
-	disableVersionDetection()
-	
-	apiToken = findProperty('curseKey') ?: '0'
-	
-	def projectId = project.curse_id
-	def mainFile = upload(projectId, jar)
-	
-	mainFile.changelogType = 'markdown'
-	mainFile.changelog = rootProject.file("docs/CHANGELOG.md").text
-	mainFile.releaseType = "${version_type}"
-	
-	mainFile.addEnvironment("Client", "Server")
-	
-	mainFile.addModLoader('NeoForge')
-	mainFile.addJavaVersion('Java 25')
-	mainFile.addGameVersion(project.minecraft_version)
-
-	mainFile.addOptional('cloth-config')
-}
-
-modrinth {
-    token = findProperty('modrinthKey') ?: 'none'
-    projectId = "no-chat-reports"
-    versionNumber = "NeoForge-" + project.version
-	versionName = "No Chat Reports NeoForge-" + project.version
-    versionType = "${version_type}"
-	changelog = rootProject.file("docs/CHANGELOG.md").text
-    uploadFile = jar
-    gameVersions = [ project.minecraft_version ]
-		
-	dependencies {
-		// The scope can be `required`, `optional`, or `incompatible`
-		optional.project "cloth-config"
-    }
-
-	syncBodyFrom = rootProject.file("docs/README.md").text
-}
-
-task upload {
-	dependsOn('modrinth')
-	dependsOn('curseforge')
-}
-
-
-task updateResources() {
-    // NO-OP
-}
-
-tasks.updateResources.dependsOn processResources
-
-//tasks.withType(JavaCompile) {
-//    options.failOnError(true)
-//}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
-}
-
-// IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
-    }
-}
-
-publishing {
-
-    publications {
-        mavenJava(MavenPublication) {
-            artifact jar
-        }
-    }
-    repositories {
-        maven {
-            url file("mcmodsrepo")
-        }
-    }
-}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

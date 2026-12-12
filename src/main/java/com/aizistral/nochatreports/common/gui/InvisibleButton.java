@@ -18,7 +18,7 @@ public class InvisibleButton extends Button {
 	}
 
 	@Override
-	public void extractContents(GuiGraphicsExtractor graphics, int i, int j, float f) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		// NO-OP
 	}
 
